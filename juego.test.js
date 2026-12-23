@@ -12,6 +12,26 @@ test('ignora mayúsculas, tildes y signos, pero respeta la ñ', () => {
   assert.equal(normalizar('pingüino'), 'pinguino');
   assert.equal(normalizar('🐮'), '🐮');
 });
+const juntas = (a, b) => agrupar([{ id: 1, texto: a }, { id: 2, texto: b }]).length === 1;
+test('une pequeñas diferencias de escritura', () => {
+  for (const [a, b] of [
+    ['la granja', 'Granja'], ['un perro', 'perros'], ['árboles', 'arbol'], ['luz', 'luces'], ['pez', 'los peces'],
+    ['coche', 'coches'], ['país', 'países'], ['rey', 'reyes'], ['autobús', 'autobuses'], ['dulce', 'dulces'],
+    ['vaca', 'baca'], ['huevo', 'uebo'], ['zapato', 'sapato'], ['queso', 'keso'], ['lluvia', 'yubia'], ['pizza', 'piza'],
+    ['Coca-Cola', 'cocacola'], ['jugo de naranja', 'jugo naranja'], ['sal y pimienta', 'pimienta y sal'],
+    ['dos', '2'], ['chocolate', 'chcoolate'], ['hamburguesa', 'amburgesa'], ['elefante', 'elefnate'],
+    ['helado', 'heladoo'], ['refrigerador', 'refrijerador'], ['perro 🐶', 'perro'], ['pingüino', 'pinguinos'],
+  ]) assert.ok(juntas(a, b), a + ' = ' + b);
+});
+test('no une respuestas distintas', () => {
+  for (const [a, b] of [
+    ['gato', 'pato'], ['perro', 'perra'], ['hermano', 'hermana'], ['playa', 'plaza'], ['plata', 'planta'],
+    ['1990', '1991'], ['dos', 'doce'], ['pera', 'perro'], ['casa roja', 'casa rota'], ['mesa', 'mes'],
+    ['perro', 'perrito'], ['rojo', 'roja'], ['sol', 'sal'], ['oro', 'loro'], ['cocina', 'oficina'], ['año', 'ano'],
+    ['pan', 'pan con queso'], ['lunes', 'luna'], ['martes', 'marzo'], ['té', 'tú'], ['🐮', '🐶'],
+  ]) assert.ok(!juntas(a, b), a + ' ≠ ' + b);
+});
+
 test('mayoría puntúa y el único distinto recibe la vaca', () => {
   const r = ronda(['Perro', 'perro', 'gato']);
   assert.deepEqual(r.ganan, ['j0', 'j1']);
@@ -58,13 +78,16 @@ test('partida completa por la red', async (t) => {
     }
     return (await pide('estado')).sala;
   };
-  let s = await jugar(1, ['zorro', 'Zorros', 'gato']);
+  let s = await jugar(1, ['zorro', 'raposa', 'gato']);
   assert.equal(s.resultado.ganan.length, 0);
   const [a, b, c] = s.jugadores.map((j) => j.id);
   await pide('unir', { a, b }, admin);
   s = (await pide('estado')).sala;
   assert.deepEqual(s.resultado.ganan, [a, b]);
   assert.equal(s.vaca, c);
+  await pide('separar', { id: a }, admin);
+  assert.equal((await pide('estado')).sala.resultado.grupos.length, 3);
+  await pide('unir', { a, b }, admin);
   for (let n = 2; n <= 7; n++) s = await jugar(n, ['zorro', 'zorro', 'gato']);
   s = await jugar(8, ['zorro', 'gato', 'zorro']); // Ana 8; Beto recibe la vaca
   assert.equal(s.vaca, b);

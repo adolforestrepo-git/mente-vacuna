@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { randomUUID, randomInt } = require('crypto');
-const { META, agrupar, puntuar } = require('./reglas');
+const { META, agrupar, agruparExacto, variantes, puntuar } = require('./reglas');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PIN = process.env.ADMIN_PIN || String(randomInt(1000, 10000));
@@ -31,9 +31,11 @@ class Aviso extends Error {}
 const exigir = (condicion, mensaje) => { if (!condicion) throw new Aviso(mensaje); };
 const texto = (valor, max) => String(valor ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
+const respuestasDe = (ids) =>
+  sala.jugadores.filter((j) => j.respuesta && ids.includes(j.id)).map((j) => ({ id: j.id, texto: j.respuesta }));
+
 function revelar() {
-  sala.grupos = agrupar(
-    sala.jugadores.filter((j) => j.respuesta).map((j) => ({ id: j.id, texto: j.respuesta })));
+  sala.grupos = agrupar(respuestasDe(sala.jugadores.map((j) => j.id)));
   sala.fase = 'revelado';
 }
 
@@ -66,7 +68,7 @@ function estado(token, esAdmin) {
         id: j.id, nombre: j.nombre, puntos: r ? r.puntos(j) : j.puntos, listo: Boolean(j.respuesta),
       })),
       resultado: r && {
-        grupos: sala.grupos, ganan: r.ganan, nuevaVaca: r.nuevaVaca, empate: r.empate, ganadores: r.ganadores,
+        grupos: sala.grupos.map((g) => ({ ids: g.ids, variantes: variantes(respuestasDe(g.ids)) })), ganan: r.ganan, nuevaVaca: r.nuevaVaca, empate: r.empate, ganadores: r.ganadores,
       },
     },
   };
@@ -138,12 +140,15 @@ const accionesAdmin = {
     const ga = sala.grupos.find((g) => g.ids.includes(a));
     const gb = sala.grupos.find((g) => g.ids.includes(b));
     exigir(ga && gb && ga !== gb, 'Elige dos respuestas distintas.');
-    ga.texto += ` / ${gb.texto}`;
     ga.ids.push(...gb.ids);
     sala.grupos = sala.grupos.filter((g) => g !== gb);
   },
-  separar() {
+  separar({ id }) {
     exigir(sala?.fase === 'revelado', 'No hay respuestas que separar.');
+    sala.grupos = sala.grupos.flatMap((g) => (g.ids.includes(id) ? agruparExacto(respuestasDe(g.ids)) : [g]));
+  },
+  reagrupar() {
+    exigir(sala?.fase === 'revelado', 'No hay respuestas que agrupar.');
     revelar();
   },
   expulsar({ id }) {
