@@ -80,6 +80,9 @@
     <form id="f-crear">
       <label for="sala">Nombre de la sala</label>
       <input id="sala" maxlength="40" placeholder="Noche de juegos" autocomplete="off">
+      <label for="pin-nueva">PIN para los jugadores</label>
+      <input id="pin-nueva" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="nota-pin">
+      <p class="suave" id="nota-pin">4 números. Si lo dejas vacío, se genera uno.</p>
       <button>Crear sala</button>
     </form>
   </section>
@@ -90,6 +93,10 @@
     <form id="f-entrar">
       <label for="nombre">Tu nombre</label>
       <input id="nombre" maxlength="20" autocomplete="off">
+      <div id="campo-pin">
+        <label for="pin-sala">PIN de la sala</label>
+        <input id="pin-sala" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Te lo dice quien organiza">
+      </div>
       <button>Entrar en la sala</button>
     </form>
   </section>
@@ -121,7 +128,7 @@
 
   <section id="s-admin" hidden>
     <h2>Administrador</h2>
-    <div id="direccion"><p class="suave">Los jugadores entran en:</p><p class="url" id="urls"></p></div>
+    <div id="direccion"><p class="suave">Los jugadores entran en:</p><p class="url" id="urls"></p><p class="suave">PIN de la sala:</p><p class="url" id="pin-actual"></p></div>
     <div class="botones">
       <button id="siguiente"></button>
       <button class="sec" id="revelar">Revelar sin esperar</button>
@@ -206,6 +213,7 @@ function pintar() {
   $('s-crear').hidden = !e.admin || Boolean(s);
   $('s-nada').hidden = Boolean(s) || esPaginaAdmin;
   $('s-entrar').hidden = !s || Boolean(e.yo);
+  $('campo-pin').hidden = e.admin;
 
   $('victoria').hidden = !r || !r.ganadores.length;
   if (r) $('victoria').textContent = `¡${r.ganadores.length > 1 ? 'Ganan' : 'Gana'} ${lista(r.ganadores)}!`;
@@ -263,6 +271,7 @@ function pintar() {
   if (e.admin && s) {
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     $('urls').textContent = local ? e.urls.join('  o  ') || location.origin : location.origin;
+    $('pin-actual').textContent = s.pin;
     const pocos = s.jugadores.length < e.minimo;
     $('siguiente').hidden = s.fase === 'respondiendo';
     $('siguiente').disabled = pocos;
@@ -272,7 +281,7 @@ function pintar() {
   }
 
   // Jugadores
-  $('s-jugadores').hidden = !s;
+  $('s-jugadores').hidden = !s || !(e.yo || e.admin);
   if (s) $('jugadores').replaceChildren(...[...s.jugadores].sort((a, b) => b.puntos - a.puntos).map((j) => {
     const li = crear('li');
     li.append(crear('span', 'nombre', j.nombre + (e.yo?.id === j.id ? ' (tú)' : '')));
@@ -294,8 +303,8 @@ const alEnviar = (id, f) => $(id).addEventListener('submit', (ev) => { ev.preven
 alEnviar('f-pin', async () => {
   if (await enviar('acceder', { pin: $('pin').value.trim() })) $('pin').value = '';
 });
-alEnviar('f-crear', () => enviar('crear', { nombre: $('sala').value }));
-alEnviar('f-entrar', () => enviar('entrar', { nombre: $('nombre').value }));
+alEnviar('f-crear', () => enviar('crear', { nombre: $('sala').value, pin: $('pin-nueva').value }));
+alEnviar('f-entrar', () => enviar('entrar', { nombre: $('nombre').value, pin: $('pin-sala').value }));
 alEnviar('f-responder', async () => {
   editando = false; anterior = '';
   await enviar('responder', { respuesta: $('respuesta').value, ronda: e.sala.ronda });

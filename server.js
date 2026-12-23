@@ -14,8 +14,10 @@ const MAX_FALLOS = 5; // PIN incorrectos permitidos por minuto, entre todos
 // El PIN se cambia por una sesión: el límite nunca afecta a quien ya entró.
 const sesiones = new Set();
 let fallos = [];
+const MAX_FALLOS_SALA = 20; // más alto: varios jugadores pueden equivocarse a la vez
+let fallosSala = [];
 
-// sala = { nombre, fase: 'espera'|'respondiendo'|'revelado', ronda, vaca, grupos, jugadores }
+// sala = { nombre, pin, fase: 'espera'|'respondiendo'|'revelado', ronda, vaca, grupos, jugadores }
 // jugador = { id, token, nombre, puntos, respuesta }
 let sala = null;
 
@@ -56,13 +58,15 @@ function resultado() {
 function estado(token, esAdmin) {
   const base = { admin: esAdmin, meta: META, minimo: MIN_JUGADORES, urls: esAdmin ? direcciones() : [] };
   if (!sala) return { ...base, sala: null, yo: null };
-  const r = resultado();
   const yo = sala.jugadores.find((j) => j.token === token);
+  // Quien no ha entrado solo ve que la sala existe.
+  if (!yo && !esAdmin) return { ...base, sala: { nombre: sala.nombre, fase: 'espera', ronda: 0, vaca: null, jugadores: [], resultado: null }, yo: null };
+  const r = resultado();
   return {
     ...base,
     yo: yo ? { id: yo.id, nombre: yo.nombre, respuesta: yo.respuesta } : null,
     sala: {
-      nombre: sala.nombre, fase: sala.fase, ronda: sala.ronda,
+      nombre: sala.nombre, pin: esAdmin ? sala.pin : undefined, fase: sala.fase, ronda: sala.ronda,
       vaca: r ? r.vaca : sala.vaca,
       jugadores: sala.jugadores.map((j) => ({
         id: j.id, nombre: j.nombre, puntos: r ? r.puntos(j) : j.puntos, listo: Boolean(j.respuesta),
@@ -86,8 +90,16 @@ const acciones = {
     sesiones.add(sesion);
     return { sesion };
   },
-  entrar({ nombre }) {
+  entrar({ nombre, pin }, yo, esAdmin) {
     exigir(sala, 'Todavía no hay sala.');
+    if (!esAdmin) {
+      fallosSala = fallosSala.filter((t) => Date.now() - t < 60000);
+      exigir(fallosSala.length < MAX_FALLOS_SALA, 'Demasiados intentos. Espera un minuto.');
+      if (texto(pin, 10) !== sala.pin) {
+        fallosSala.push(Date.now());
+        throw new Aviso('El PIN de la sala no es correcto.');
+      }
+    }
     const n = texto(nombre, 20);
     exigir(n, 'Escribe tu nombre.');
     exigir(!sala.jugadores.some((j) => j.nombre.toLowerCase() === n.toLowerCase()), 'Ese nombre ya está en uso.');
@@ -106,9 +118,12 @@ const acciones = {
 };
 
 const accionesAdmin = {
-  crear({ nombre }) {
+  crear({ nombre, pin }) {
     exigir(!sala, 'Ya hay una sala abierta.');
-    sala = { nombre: texto(nombre, 40) || 'Mente Vacuna', fase: 'espera', ronda: 0, vaca: null, grupos: [], jugadores: [] };
+    const p = texto(pin, 10) || String(randomInt(10000)).padStart(4, '0');
+    exigir(/^\d{4}$/.test(p), 'El PIN debe tener 4 números.');
+    fallosSala = [];
+    sala = { nombre: texto(nombre, 40) || 'Mente Vacuna', pin: p, fase: 'espera', ronda: 0, vaca: null, grupos: [], jugadores: [] };
   },
   cerrar() { sala = null; },
   siguiente({ ronda }) {
@@ -190,7 +205,7 @@ const servidor = http.createServer(async (req, res) => {
       const cuerpo = await leerCuerpo(req);
       if (Object.hasOwn(acciones, nombre)) {
         const yo = sala?.jugadores.find((j) => j.token === token);
-        return json(200, acciones[nombre](cuerpo, yo) || {});
+        return json(200, acciones[nombre](cuerpo, yo, esAdmin) || {});
       }
       if (Object.hasOwn(accionesAdmin, nombre)) {
         if (!esAdmin) return json(403, { error: 'Entra como administrador.' });

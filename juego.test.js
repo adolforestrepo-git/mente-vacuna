@@ -63,10 +63,16 @@ test('partida completa por la red', async (t) => {
   assert.equal((await pide('crear', { nombre: 'x' }, { 'X-Sesion': '1234' })).codigo, 403);
   for (let i = 0; i < 5; i++) assert.equal((await pide('acceder', { pin: '9' })).error, 'PIN incorrecto.');
   assert.match((await pide('acceder', { pin: '1234' })).error, /Demasiados/); // bloqueado; la sesión abierta sigue
-  await pide('crear', { nombre: 'Casa' }, admin);
+  assert.equal((await pide('crear', { nombre: 'Casa', pin: '12' }, admin)).codigo, 400);
+  await pide('crear', { nombre: 'Casa', pin: '0427' }, admin);
+  assert.match((await pide('entrar', { nombre: 'Colado', pin: '0000' })).error, /PIN de la sala/);
+  assert.match((await pide('entrar', { nombre: 'Colado' })).error, /PIN de la sala/);
   const tk = [];
-  for (const nombre of ['Ana', 'Beto', 'Caro']) tk.push({ 'X-Token': (await pide('entrar', { nombre })).token });
-  assert.equal((await pide('entrar', { nombre: 'ana' })).codigo, 400);
+  for (const nombre of ['Ana', 'Beto', 'Caro']) tk.push({ 'X-Token': (await pide('entrar', { nombre, pin: '0427' })).token });
+  assert.match((await pide('entrar', { nombre: 'ana', pin: '0427' })).error, /en uso/);
+  const fuera = JSON.stringify(await pide('estado'));
+  assert.ok(!/Ana|0427/.test(fuera), 'desde fuera no se ven jugadores ni PIN');
+  assert.ok(!JSON.stringify(await pide('estado', null, tk[0])).includes('0427'));
 
   const jugar = async (n, textos) => {
     await pide('siguiente', { ronda: n - 1 }, admin);
@@ -76,17 +82,17 @@ test('partida completa por la red', async (t) => {
       if (i) assert.ok(!JSON.stringify(antes).includes(textos[0]), 'no filtra respuestas');
       assert.equal((await pide('responder', { respuesta: textos[i], ronda: n }, tk[i])).codigo, 200);
     }
-    return (await pide('estado')).sala;
+    return (await pide('estado', null, admin)).sala;
   };
   let s = await jugar(1, ['zorro', 'raposa', 'gato']);
   assert.equal(s.resultado.ganan.length, 0);
   const [a, b, c] = s.jugadores.map((j) => j.id);
   await pide('unir', { a, b }, admin);
-  s = (await pide('estado')).sala;
+  s = (await pide('estado', null, admin)).sala;
   assert.deepEqual(s.resultado.ganan, [a, b]);
   assert.equal(s.vaca, c);
   await pide('separar', { id: a }, admin);
-  assert.equal((await pide('estado')).sala.resultado.grupos.length, 3);
+  assert.equal((await pide('estado', null, admin)).sala.resultado.grupos.length, 3);
   await pide('unir', { a, b }, admin);
   for (let n = 2; n <= 7; n++) s = await jugar(n, ['zorro', 'zorro', 'gato']);
   s = await jugar(8, ['zorro', 'gato', 'zorro']); // Ana 8; Beto recibe la vaca
@@ -94,7 +100,7 @@ test('partida completa por la red', async (t) => {
   assert.deepEqual(s.resultado.ganadores, [a]);
   await pide('siguiente', { ronda: 8 }, admin);
   await pide('siguiente', { ronda: 8 }, admin); // doble clic
-  s = (await pide('estado')).sala;
+  s = (await pide('estado', null, admin)).sala;
   assert.deepEqual([s.ronda, s.vaca, s.jugadores.map((j) => j.puntos)], [1, null, [0, 0, 0]]);
 
   // Con 8 puntos y la vaca no se gana.
@@ -106,5 +112,10 @@ test('partida completa por la red', async (t) => {
   assert.deepEqual(s.resultado.ganadores, [a, c]);
   assert.equal(s.vaca, b);
   await pide('expulsar', { id: b }, admin);
-  assert.equal((await pide('estado')).sala.vaca, null);
+  assert.equal((await pide('estado', null, admin)).sala.vaca, null);
+
+  // Límite de intentos; el administrador puede seguir entrando sin PIN.
+  for (let i = 0; i < 20; i++) await pide('entrar', { nombre: 'x', pin: '1111' });
+  assert.match((await pide('entrar', { nombre: 'x', pin: '0427' })).error, /Demasiados/);
+  assert.equal((await pide('entrar', { nombre: 'Jefe' }, admin)).codigo, 200);
 });
