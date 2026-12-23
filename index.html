@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mente Vacuna</title>
+<style>
+  :root { --tinta:#1d2b20; --suave:#5a6a5d; --pasto:#2f7d46; --fondo:#dcecc9; --papel:#fff; --linea:#cbd8c2; --vaca:#7b3fb5; --vaca-claro:#f0e5fa; --gana:#e3f4d9; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; min-height:100vh; background:var(--fondo); color:var(--tinta); font:17px/1.45 system-ui,"Segoe UI",sans-serif; }
+  main { max-width:560px; margin:0 auto; padding:20px 16px 48px; display:grid; gap:16px; }
+  header { display:flex; align-items:center; gap:12px; }
+  header svg { width:52px; flex:none; }
+  h1 { margin:0; font-size:1.6rem; line-height:1.15; overflow-wrap:anywhere; }
+  h2 { margin:0 0 10px; font-size:1.15rem; }
+  p { margin:0 0 10px; }
+  p:last-child { margin-bottom:0; }
+  .suave { color:var(--suave); font-size:.95rem; }
+  section { background:var(--papel); border-radius:14px; padding:18px; }
+  form { display:grid; gap:10px; }
+  label { font-weight:600; }
+  input { width:100%; font:inherit; font-size:1.15rem; padding:12px; border:2px solid var(--linea); border-radius:10px; color:inherit; background:#fff; }
+  button { font:inherit; font-weight:600; min-height:46px; padding:10px 16px; border:2px solid var(--pasto); border-radius:10px; background:var(--pasto); color:#fff; cursor:pointer; }
+  button.sec { background:#fff; color:var(--pasto); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid var(--vaca); outline-offset:2px; }
+  .botones { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+  ul { list-style:none; margin:0; padding:0; }
+  #jugadores li { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--linea); }
+  #jugadores li:first-child { border-top:0; }
+  .nombre { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .puntos { font-weight:700; font-variant-numeric:tabular-nums; }
+  .mini { width:30px; flex:none; vertical-align:middle; }
+  .quitar { min-height:36px; padding:2px 10px; border-color:var(--linea); background:#fff; color:var(--suave); font-size:.85rem; }
+  .grupo { display:block; width:100%; text-align:left; font-weight:400; color:inherit; background:#fff; border:2px solid var(--linea); border-radius:10px; padding:12px; margin-bottom:10px; overflow-wrap:anywhere; }
+  button.grupo { cursor:pointer; }
+  .grupo b { font-size:1.15rem; }
+  .grupo span { display:block; }
+  .grupo.gana { background:var(--gana); border-color:var(--pasto); }
+  .grupo.vaca { background:var(--vaca-claro); border-color:var(--vaca); }
+  .grupo.elegido { outline:3px solid var(--tinta); }
+  .etiqueta { font-weight:700; }
+  .gana .etiqueta { color:#1f6335; }
+  .vaca .etiqueta { color:var(--vaca); }
+  #victoria { background:var(--pasto); color:#fff; text-align:center; font-size:1.4rem; font-weight:700; }
+  #error { position:fixed; left:16px; right:16px; bottom:16px; max-width:528px; margin:auto; background:#8f1d1d; color:#fff; padding:12px 16px; border-radius:10px; }
+  .url { font-size:1.25rem; font-weight:700; overflow-wrap:anywhere; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="cabeza" viewBox="0 0 64 60">
+    <path d="M14 12C8 10 7 5 9 1c3 5 8 6 13 8zM50 12c6-2 7-7 5-11-3 5-8 6-13 8z" fill="#e9dcb8"/>
+    <path d="M15 17C8 13 2 15 1 21c4 5 10 5 15 2zM49 17c7-4 13-2 14 4-4 5-10 5-15 2z" fill="currentColor"/>
+    <path d="M32 7c12 0 19 7 18 18l-3 20c-1 8-7 13-15 13s-14-5-15-13l-3-20C13 14 20 7 32 7z" fill="currentColor"/>
+    <ellipse cx="32" cy="46" rx="16" ry="12" fill="#f6c9cf"/>
+    <circle cx="26" cy="46" r="2.4" fill="#1d2b20"/><circle cx="38" cy="46" r="2.4" fill="#1d2b20"/>
+    <circle cx="24" cy="25" r="4.5" fill="#fff"/><circle cx="40" cy="25" r="4.5" fill="#fff"/>
+    <circle cx="25" cy="26" r="2.2" fill="#1d2b20"/><circle cx="39" cy="26" r="2.2" fill="#1d2b20"/>
+  </symbol>
+</svg>
+<main>
+  <header>
+    <svg viewBox="0 0 64 60" style="color:#1d2b20" aria-hidden="true"><use href="#cabeza"/></svg>
+    <div><h1 id="titulo">Mente Vacuna</h1><div class="suave" id="subtitulo"></div></div>
+  </header>
+
+  <section id="s-pin" hidden>
+    <form id="f-pin">
+      <label for="pin">PIN de administrador</label>
+      <input id="pin" inputmode="numeric" autocomplete="off">
+      <button>Entrar como administrador</button>
+      <p class="suave">Es el que configuraste en el servidor o el que aparece en la ventana del juego.</p>
+    </form>
+  </section>
+
+  <section id="s-crear" hidden>
+    <form id="f-crear">
+      <label for="sala">Nombre de la sala</label>
+      <input id="sala" maxlength="40" placeholder="Noche de juegos" autocomplete="off">
+      <button>Crear sala</button>
+    </form>
+  </section>
+
+  <section id="s-nada" hidden><h2>Todavía no hay sala</h2><p>Cuando se abra la sala, aparecerá aquí sola.</p></section>
+
+  <section id="s-entrar" hidden>
+    <form id="f-entrar">
+      <label for="nombre">Tu nombre</label>
+      <input id="nombre" maxlength="20" autocomplete="off">
+      <button>Entrar en la sala</button>
+    </form>
+  </section>
+
+  <section id="victoria" role="status" hidden></section>
+
+  <section id="s-responder" hidden>
+    <form id="f-responder">
+      <label for="respuesta">Tu respuesta</label>
+      <input id="respuesta" maxlength="60" autocomplete="off" placeholder="Piensa como el rebaño">
+      <button>Enviar respuesta</button>
+    </form>
+    <div id="enviada" hidden>
+      <p>Tu respuesta: <b id="mi-respuesta"></b></p>
+      <p class="suave" id="faltan"></p>
+      <button class="sec" id="cambiar">Cambiar respuesta</button>
+    </div>
+  </section>
+
+  <section id="s-resultado" hidden>
+    <h2>Respuestas</h2>
+    <div id="grupos"></div>
+    <p id="resumen"></p>
+    <div id="ayuda-unir" hidden>
+      <p class="suave" id="texto-unir"></p>
+      <button class="sec" id="separar">Deshacer uniones</button>
+    </div>
+  </section>
+
+  <section id="s-admin" hidden>
+    <h2>Administrador</h2>
+    <div id="direccion"><p class="suave">Los jugadores entran en:</p><p class="url" id="urls"></p></div>
+    <div class="botones">
+      <button id="siguiente"></button>
+      <button class="sec" id="revelar">Revelar sin esperar</button>
+      <button class="sec" id="cerrar">Cerrar sala</button>
+    </div>
+    <p class="suave" id="minimo" style="margin-top:10px"></p>
+  </section>
+
+  <section id="s-jugadores" hidden><h2>Jugadores</h2><ul id="jugadores"></ul></section>
+</main>
+<div id="error" role="alert" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esPaginaAdmin = location.pathname === '/admin';
+let e = null, anterior = '', editando = false, elegido = null, rondaVista = null, reloj;
+
+function aviso(mensaje) {
+  $('error').textContent = mensaje;
+  $('error').hidden = false;
+  clearTimeout(reloj);
+  reloj = setTimeout(() => { $('error').hidden = true; }, 3500);
+}
+function cabeceras() {
+  const h = { 'Content-Type': 'application/json', 'X-Token': localStorage.token || '' };
+  if (esPaginaAdmin) h['X-Sesion'] = localStorage.sesion || '';
+  return h;
+}
+async function enviar(accion, datos = {}) {
+  try {
+    const r = await fetch('/api/' + accion, { method: 'POST', headers: cabeceras(), body: JSON.stringify(datos) });
+    const j = await r.json();
+    if (!r.ok) { aviso(j.error); return null; }
+    if (j.token) localStorage.token = j.token;
+    if (j.sesion) localStorage.sesion = j.sesion;
+    return j;
+  } catch { aviso('Sin conexión con el juego.'); return null; }
+  finally { await actualizar(); }
+}
+let pedido = 0;
+async function actualizar() {
+  const n = ++pedido;
+  let t;
+  try {
+    const r = await fetch('/api/estado', { headers: cabeceras() });
+    if (!r.ok) throw new Error(r.status);
+    t = await r.text();
+  } catch { if (n === pedido) aviso('Sin conexión con el juego. Reintentando…'); return; }
+  if (n !== pedido || t === anterior) return; // respuesta vieja o sin cambios
+  anterior = t;
+  e = JSON.parse(t);
+  pintar();
+}
+const crear = (etiqueta, clase, texto) => {
+  const x = document.createElement(etiqueta);
+  if (clase) x.className = clase;
+  if (texto !== undefined) x.textContent = texto;
+  return x;
+};
+function vaca() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 64 60');
+  s.setAttribute('class', 'mini');
+  s.setAttribute('role', 'img');
+  s.setAttribute('aria-label', 'Vaca púrpura');
+  s.style.color = 'var(--vaca)';
+  s.innerHTML = '<use href="#cabeza"/>';
+  return s;
+}
+
+function pintar() {
+  const s = e.sala, r = s && s.resultado, clave = s ? s.nombre + s.ronda + s.fase : '';
+  if (clave !== rondaVista) {
+    rondaVista = clave; editando = false; elegido = null; $('respuesta').value = '';
+  }
+  const nombreDe = (id) => s.jugadores.find((j) => j.id === id)?.nombre || '';
+  const lista = (ids) => new Intl.ListFormat('es').format(ids.map(nombreDe));
+
+  $('titulo').textContent = s ? s.nombre : 'Mente Vacuna';
+  $('subtitulo').textContent = !s ? '' : s.ronda ? `Ronda ${s.ronda} · gana quien llegue a ${e.meta} puntos` : `Gana quien llegue a ${e.meta} puntos`;
+  $('s-pin').hidden = !esPaginaAdmin || e.admin;
+  $('s-crear').hidden = !e.admin || Boolean(s);
+  $('s-nada').hidden = Boolean(s) || esPaginaAdmin;
+  $('s-entrar').hidden = !s || Boolean(e.yo);
+
+  $('victoria').hidden = !r || !r.ganadores.length;
+  if (r) $('victoria').textContent = `¡${r.ganadores.length > 1 ? 'Ganan' : 'Gana'} ${lista(r.ganadores)}!`;
+
+  // Responder
+  $('s-responder').hidden = !(s && e.yo && s.fase === 'respondiendo');
+  if (e.yo && s) {
+    const enviada = Boolean(e.yo.respuesta) && !editando;
+    $('f-responder').hidden = enviada;
+    $('enviada').hidden = !enviada;
+    $('mi-respuesta').textContent = e.yo.respuesta;
+    $('faltan').textContent = 'Faltan: ' + lista(s.jugadores.filter((j) => !j.listo).map((j) => j.id));
+  }
+
+  // Resultado
+  $('s-resultado').hidden = !r;
+  if (r) {
+    const puedeUnir = e.admin && r.grupos.length > 1;
+    $('grupos').replaceChildren(...[...r.grupos].sort((a, b) => b.ids.length - a.ids.length).map((g) => {
+      const gana = r.ganan.includes(g.ids[0]), conVaca = g.ids.length === 1 && g.ids[0] === r.nuevaVaca;
+      const c = crear(puedeUnir ? 'button' : 'div', 'grupo' + (gana ? ' gana' : '') + (conVaca ? ' vaca' : ''));
+      c.append(crear('b', '', g.texto), crear('span', '', lista(g.ids)));
+      if (gana) c.append(crear('span', 'etiqueta', '+1 punto'));
+      if (conVaca) { const t = crear('span', 'etiqueta'); t.append(vaca(), ' Recibe la vaca púrpura'); c.append(t); }
+      if (puedeUnir) {
+        if (elegido && g.ids.includes(elegido)) c.classList.add('elegido');
+        c.onclick = () => {
+          if (!elegido) { elegido = g.ids[0]; return pintar(); }
+          const a = elegido; elegido = null;
+          if (g.ids.includes(a)) return pintar();
+          enviar('unir', { a, b: g.ids[0] });
+        };
+      }
+      return c;
+    }));
+    const frases = [];
+    if (r.empate) frases.push('Empate entre las respuestas más repetidas: nadie suma puntos.');
+    else if (!r.ganan.length) frases.push('Ninguna respuesta se repite: nadie suma puntos.');
+    if (!r.nuevaVaca) frases.push(s.vaca ? `La vaca púrpura se queda con ${nombreDe(s.vaca)}.` : 'Nadie recibe la vaca púrpura.');
+    s.jugadores.filter((j) => j.puntos >= e.meta && j.id === s.vaca)
+      .forEach((j) => frases.push(`${j.nombre} tiene ${j.puntos} puntos, pero no puede ganar con la vaca púrpura.`));
+    $('resumen').textContent = frases.join(' ');
+    $('ayuda-unir').hidden = !e.admin;
+    $('texto-unir').textContent = elegido
+      ? 'Ahora toca la respuesta que significa lo mismo.'
+      : '¿Dos respuestas significan lo mismo? Toca una y luego la otra para unirlas.';
+  }
+
+  // Administrador
+  $('s-admin').hidden = !(e.admin && s);
+  if (e.admin && s) {
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    $('urls').textContent = local ? e.urls.join('  o  ') || location.origin : location.origin;
+    const pocos = s.jugadores.length < e.minimo;
+    $('siguiente').hidden = s.fase === 'respondiendo';
+    $('siguiente').disabled = pocos;
+    $('siguiente').textContent = s.fase === 'espera' ? 'Empezar partida' : r?.ganadores.length ? 'Jugar otra partida' : 'Siguiente ronda';
+    $('revelar').hidden = s.fase !== 'respondiendo';
+    $('minimo').textContent = pocos ? `Hacen falta al menos ${e.minimo} jugadores.` : '';
+  }
+
+  // Jugadores
+  $('s-jugadores').hidden = !s;
+  if (s) $('jugadores').replaceChildren(...[...s.jugadores].sort((a, b) => b.puntos - a.puntos).map((j) => {
+    const li = crear('li');
+    li.append(crear('span', 'nombre', j.nombre + (e.yo?.id === j.id ? ' (tú)' : '')));
+    if (s.vaca === j.id) li.append(vaca());
+    if (s.fase === 'respondiendo') li.append(crear('span', 'suave', j.listo ? 'Lista ✓' : 'Pensando…'));
+    li.append(crear('span', 'puntos', `${j.puntos} ${j.puntos === 1 ? 'punto' : 'puntos'}`));
+    if (e.admin) {
+      const q = crear('button', 'quitar', 'Quitar');
+      q.setAttribute('aria-label', 'Quitar a ' + j.nombre);
+      q.onclick = () => confirm(`¿Quitar a ${j.nombre}? Perderá sus puntos.`) && enviar('expulsar', { id: j.id });
+      li.append(q);
+    }
+    return li;
+  }));
+  if (s && !s.jugadores.length) $('jugadores').append(crear('li', 'suave', 'Aún no ha entrado nadie.'));
+}
+
+const alEnviar = (id, f) => $(id).addEventListener('submit', (ev) => { ev.preventDefault(); f(); });
+alEnviar('f-pin', async () => {
+  if (await enviar('acceder', { pin: $('pin').value.trim() })) $('pin').value = '';
+});
+alEnviar('f-crear', () => enviar('crear', { nombre: $('sala').value }));
+alEnviar('f-entrar', () => enviar('entrar', { nombre: $('nombre').value }));
+alEnviar('f-responder', async () => {
+  editando = false; anterior = '';
+  await enviar('responder', { respuesta: $('respuesta').value, ronda: e.sala.ronda });
+});
+$('cambiar').onclick = () => { editando = true; $('respuesta').value = e.yo.respuesta; pintar(); $('respuesta').focus(); };
+$('siguiente').onclick = () => enviar('siguiente', { ronda: e.sala.ronda });
+$('revelar').onclick = () => enviar('revelar');
+$('separar').onclick = () => enviar('separar');
+$('cerrar').onclick = () => confirm('¿Cerrar la sala? Se borra la partida.') && enviar('cerrar');
+
+actualizar();
+setInterval(actualizar, 1000);
+</script>
+</body>
+</html>
